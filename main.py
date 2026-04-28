@@ -1,12 +1,44 @@
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException ,  Request
 from pydantic import BaseModel
 from typing import Optional
 from auth import router, tokens
 from database import SessionLocal
 from sqlalchemy import text
 from typing import Optional
+from fastapi.templating import Jinja2Templates
+from fastapi.staticfiles import StaticFiles
 
 app = FastAPI()
+
+app.mount("/static", StaticFiles(directory="frontend/static"), name="static")
+
+
+templates = Jinja2Templates(directory="frontend/templates")
+
+
+@app.get("/")
+def home(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="signup.html",
+        context={"request": request}
+    )
+
+@app.get("/signup")
+def signup(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="signup.html",
+        context={"request": request}
+    )
+
+@app.get("/login")
+def login(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="login.html",
+        context={"request": request}
+    )
 app.include_router(router)
 
 
