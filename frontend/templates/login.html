@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evently Login</title>
+<link rel="stylesheet" href="/static/login.css">
+</head>
+<body>
+
+<div class="login-container">
+
+    <!-- Logo -->
+    <div class="logo-box">
+        
+        <img src="/static/images/logo.jpg" class="logo-img" alt="logo">
+       
+        <!--<h3>Evently</h3>-->
+    </div>
+
+    <!-- Title -->
+    <h1>Welcome back!</h1>
+    <p class="subtitle">Please log in to book your next event ticket.</p>
+
+    <!-- Form -->
+    <form id="loginForm">
+
+        <label>Email</label>
+        <input type="email" id="email" placeholder="Enter your email" required>
+
+        <label>Password</label>
+        <div class="password-box">
+  <input type="password" id="password" placeholder="Enter your password" required>
+  <span class="eye" onclick="togglePassword('password', this)">
+    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="25" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      
+      <!-- eye open -->
+      <path class="eye-open" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/>
+      <circle class="eye-open" cx="12" cy="12" r="3"/>
+
+    </svg>
+  </span>
+</div>
+        <button type="submit">Login</button>
+
+        <p class="signup-link">
+            Don’t have an account ?
+            <a href="/signup">Signup</a>
+        </p>
+
+    </form>
+
+</div>
+
+<script>
+window.togglePassword = function(fieldId, el) {
+  const input = document.getElementById(fieldId);
+
+  if (input.type === "password") {
+    input.type = "text";
+  } else {
+    input.type = "password";
+  }
+};
+
+document.getElementById("loginForm").addEventListener("submit", async function(e){
+    e.preventDefault();
+
+    const data = {
+        email: document.getElementById("email").value,
+        password: document.getElementById("password").value
+    };
+
+    try{
+        const response = await fetch("http://127.0.0.1:8000/login",{
+            method:"POST",
+            headers:{
+                "Content-Type":"application/json"
+            },
+            body: JSON.stringify(data)
+        });
+
+        const result = await response.json();
+
+        if(response.ok){
+
+            localStorage.setItem("token", result.token);
+            localStorage.setItem("role", result.user_role);
+
+            alert("Login Success ✅");
+
+            if(result.user_role === "organizer"){
+                window.location.href = "organizer.html";
+            }else{
+                window.location.href = "events.html";
+            }
+
+        }else{
+            alert(result.detail || "Login failed");
+        }
+
+    }catch(error){
+        console.log(error);
+        alert("Server Error");
+    }
+});
+</script>
+
+</body>
+</html>
