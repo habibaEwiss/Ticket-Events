@@ -5,41 +5,38 @@ from auth import router, tokens
 from database import SessionLocal
 from sqlalchemy import text
 from typing import Optional
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse,RedirectResponse
 
 app = FastAPI()
 
-app.mount("/static", StaticFiles(directory="frontend/static"), name="static")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
+app.include_router(router)
 
-templates = Jinja2Templates(directory="frontend/templates")
+app.mount("/static", StaticFiles(directory="Frontend/static"), name="static")
 
 
 @app.get("/")
-def home(request: Request):
-    return templates.TemplateResponse(
-        request=request,
-        name="signup.html",
-        context={"request": request}
-    )
+def serve_login():
+    return FileResponse("Frontend/templates/login.html")
 
-@app.get("/signup")
-def signup(request: Request):
-    return templates.TemplateResponse(
-        request=request,
-        name="signup.html",
-        context={"request": request}
-    )
 
 @app.get("/login")
-def login(request: Request):
-    return templates.TemplateResponse(
-        request=request,
-        name="login.html",
-        context={"request": request}
-    )
-app.include_router(router)
+def login_redirect():
+    return RedirectResponse(url="/")
+
+@app.get("/signup")
+def serve_signup():
+    return FileResponse("Frontend/templates/signup.html")
 
 
 class BookingRequest(BaseModel):
