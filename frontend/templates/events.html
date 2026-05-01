@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Events</title>
+    <link rel="stylesheet" href="/static/events.css" />
+  </head>
+  <body>
+    <div class="navbar">
+      <img src="/static/images/logo.jpg" class="logo" alt="logo" />
+      <input type="text" placeholder="Search events..." class="search" />
+
+      <div class="icons">☰ 👤</div>
+    </div>
+
+    <div class="filters">
+      <div class="filters-header">Filters</div>
+
+      <div class="category">
+        <button class="active">All</button>
+        <button>Music</button>
+        <button>Festival</button>
+        <button>Sports</button>
+        <button>Theater</button>
+      </div>
+
+      <div class="filter-row">
+        <input type="text" placeholder="dd/mm/yy" />
+        <select>
+          <option>All locations</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="events-container">
+      <h2>Recommended Events</h2>
+
+      <div class="grid">
+        {% for event in events %}
+        <div class="card">
+
+          <div class="card-content">
+            <h3>{{ event.name }}</h3>
+            <p>📅 {{ event.date }}</p>
+            <p>📍 {{ event.location }}</p>
+
+            <div class="bottom">
+              <span>${{ event.price }}</span>
+
+              <a href="/event/{{ event.id }}">
+                <button>Book</button>
+              </a>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </body>
+</html>

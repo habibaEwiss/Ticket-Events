@@ -1,42 +1,61 @@
 from fastapi import FastAPI, Header, HTTPException ,  Request
+from flask import request
 from pydantic import BaseModel
 from typing import Optional
 from auth import router, tokens
 from database import SessionLocal
 from sqlalchemy import text
 from typing import Optional
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse,RedirectResponse
+import pyodbc
 
 app = FastAPI()
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+app.mount("/static", StaticFiles(directory="frontend/static"), name="static")
+
+
+templates = Jinja2Templates(directory="frontend/templates")
+conn = pyodbc.connect(
+    "DRIVER={SQL Server};"
+    "SERVER=DESKTOP-7FDFEIV;"
+    "DATABASE=TicketBookingDB;"
+    "Trusted_Connection=yes;"
 )
 
-app.include_router(router)
+cursor = conn.cursor()
 
-app.mount("/static", StaticFiles(directory="Frontend/static"), name="static")
+cursor.execute("SELECT * FROM dbo.Events")
 
+for row in cursor:
+    print(row)
+
+conn.close()
 
 @app.get("/")
-def serve_login():
-    return FileResponse("Frontend/templates/login.html")
-
-
-@app.get("/login")
-def login_redirect():
-    return RedirectResponse(url="/")
+def home(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="login.html",
+        context={"request": request}
+    )
 
 @app.get("/signup")
-def serve_signup():
-    return FileResponse("Frontend/templates/signup.html")
+def signup(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="signup.html",
+        context={"request": request}
+    )
+
+@app.get("/login")
+def login(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="login.html",
+        context={"request": request}
+    )
+app.include_router(router)
 
 
 class BookingRequest(BaseModel):
@@ -120,22 +139,21 @@ def book_ticket(event_id: int, request: BookingRequest, token: str = Header(None
     finally:
         db.close()
 
-
-
-
 @app.get("/events")
 def get_events(
+    request: Request,
     name: Optional[str] = None,
     location: Optional[str] = None,
     date: Optional[str] = None,
     category: Optional[str] = None
-    ):
+):
     db = SessionLocal()
     result = db.execute(text("SELECT id, name, date, time, location, category, price, total_seats, tickets_count FROM Events")).fetchall()
     db.close()
+
     events = []
     for row in result:
-        event_data=({
+        event_data = {
             "id": row.id,
             "name": row.name,
             "date": str(row.date),
@@ -144,22 +162,25 @@ def get_events(
             "category": row.category,
             "price": row.price,
             "total_seats": row.total_seats,
-            "capacity_limit": row.tickets_count 
-        })
+            "capacity_limit": row.tickets_count
+        }
+
         if name and name.lower() not in event_data["name"].lower():
             continue
-        
         if location and location.lower() not in event_data["location"].lower():
             continue
-            
         if category and category.lower() != event_data["category"].lower():
             continue
-            
         if date and date != event_data["date"]:
             continue
-        events.append(event_data)
-    return events
 
+        events.append(event_data)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="events.html",
+        context={"request": request, "events": events}
+    )
 
 @app.get("/events/{event_id}/tickets")
 def get_tickets(event_id: int):
@@ -173,6 +194,34 @@ def get_tickets(event_id: int):
     db.close()
     return {"event_id": event_id, "available_seats": seats}
 
+
+@app.get("/event/{event_id}")
+def get_event_detail(event_id: int, request: Request):
+    db = SessionLocal()
+
+    event = db.execute(
+        text("SELECT * FROM Events WHERE id = :id"),
+        {"id": event_id}
+    ).fetchone()
+
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found")
+
+    seats = []
+    if event.total_seats > 0:
+        result = db.execute(text("""
+            SELECT seat_number FROM Tickets
+            WHERE event_id = :event_id AND status = 'available'
+        """), {"event_id": event_id}).fetchall()
+        seats = [row.seat_number for row in result]
+
+    db.close()
+
+    return templates.TemplateResponse(
+        request=request,
+        name="eventDetail.html",
+        context={"request": request, "event": event, "seats": seats}
+    )
 
 @app.get("/bookings")
 def get_bookings():
@@ -192,3 +241,31 @@ def get_bookings():
         })
     db.close()
     return bookings
+
+@app.get("/event/{event_id}/book")
+def book_page(event_id: int, request: Request):
+    db = SessionLocal()
+    
+    event = db.execute(
+        text("SELECT * FROM Events WHERE id = :id"),
+        {"id": event_id}
+    ).fetchone()
+    
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found")
+
+    seats = []
+    if event.total_seats > 0:
+        result = db.execute(text("""
+            SELECT seat_number FROM Tickets
+            WHERE event_id = :event_id AND status = 'available'
+        """), {"event_id": event_id}).fetchall()
+        seats = [row.seat_number for row in result]
+
+    db.close()
+
+    return templates.TemplateResponse(
+        request=request,
+        name="booking.html",
+        context={"request": request, "event": event, "seats": seats}
+    )

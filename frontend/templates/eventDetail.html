@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ event.name }}</title>
+    <link rel="stylesheet" href="/static/eventDetail.css">
+</head>
+<body>
+
+<nav class="navbar">
+        <img src="/static/images/logo.jpg" class="logo" alt="logo">
+    <div class="nav-icons">
+        <span>☰</span>
+        <span>👤</span>
+    </div>
+</nav>
+
+<div class="subheader">
+    <a href="/events" class="back-btn">←</a>
+    <div class="organizer-badge">
+        <span class="org-icon">🏢</span>
+        <span><strong>Organizer:</strong> {{ event.organizer_name if event.organizer_name else "xyz Company" }}</span>
+    </div>
+</div>
+<div class="content">
+    <h1 class="event-title">{{ event.name }}</h1>
+
+    <div class="info-grid">
+        <div class="info-card">
+            <span class="info-icon">📅</span>
+            <div>
+                <p class="info-label">Date</p>
+                <p class="info-value">{{ event.date }}</p>
+            </div>
+        </div>
+        <div class="info-card">
+            <span class="info-icon">📍</span>
+            <div>
+                <p class="info-label">Location</p>
+                <p class="info-value">{{ event.location }}</p>
+            </div>
+        </div>
+        <div class="info-card">
+            <span class="info-icon">🕐</span>
+            <div>
+                <p class="info-label">Time</p>
+                <p class="info-value">{{ event.time }}</p>
+            </div>
+        </div>
+        <div class="info-card">
+            <span class="info-icon">👥</span>
+            <div>
+                <p class="info-label">Capacity</p>
+                <p class="info-value">
+                    {% if event.total_seats > 0 %}
+                        {{ event.total_seats }} People
+                    {% else %}
+                        {{ event.tickets_count }} Tickets
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="about-section">
+        <h3>About Event</h3>
+        <p>{{ event.description if event.description else "Join us for an unforgettable evening featuring top artists and performers. Experience amazing moments with food, art installations, and more." }}</p>
+    </div>
+
+    {% if event.total_seats > 0 and seats %}
+    <div class="seats-section">
+        <h3>🪑 Select Your Seats</h3>
+        <div class="seats-grid" id="seatsGrid">
+            {% for seat in seats %}
+            <button class="seat-btn" onclick="toggleSeat(this, '{{ seat }}')">{{ seat }}</button>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if event.total_seats == 0 %}
+    <div class="ticket-counter">
+        <span>🎟️ Number of Tickets</span>
+        <div class="counter-controls">
+            <button onclick="changeCount(-1)">−</button>
+            <span id="ticketCount">1</span>
+            <button onclick="changeCount(1)">+</button>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="price-section">
+        <div>
+            <p class="price-label">Price: <span class="price-value">${{ event.price }}</span></p>
+            {% if event.total_seats == 0 %}
+            <p class="remaining">Remaining tickets: {{ event.tickets_count }}</p>
+            {% else %}
+            <p class="remaining">Available seats: {{ seats|length }}</p>
+            {% endif %}
+        </div>
+    </div>
+
+<button class="book-btn" onclick="window.location.href='/event/{{ event.id }}/book'">Book now</button>
+    <p id="message"></p>
+</div>
+
+
+<script>
+    const eventData = document.getElementById("event-data");
+    const eventId = parseInt(eventData.dataset.eventId);
+    const isSeatBased = eventData.dataset.seatBased === "1";
+
+    let selectedSeats = [];
+    let ticketCount = 1;
+
+    function toggleSeat(btn, seat) {
+        if (btn.classList.contains("selected")) {
+            btn.classList.remove("selected");
+            selectedSeats = selectedSeats.filter(s => s !== seat);
+        } else {
+            btn.classList.add("selected");
+            selectedSeats.push(seat);
+        }
+    }
+
+    function changeCount(delta) {
+        ticketCount = Math.max(1, ticketCount + delta);
+        document.getElementById("ticketCount").textContent = ticketCount;
+    }
+
+    async function bookTicket() {
+        const token = localStorage.getItem("token");
+        const msg = document.getElementById("message");
+
+        if (!token) {
+            msg.style.color = "red";
+            msg.textContent = "❌ You must login first!";
+            return;
+        }
+
+        const body = isSeatBased
+            ? { tickets_count: selectedSeats.length, seats: selectedSeats }
+            : { tickets_count: ticketCount, seats: [] };
+
+        const res = await fetch(`/book/${eventId}`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "token": token
+            },
+            body: JSON.stringify(body)
+        });
+
+        const data = await res.json();
+
+        if (data.message) {
+            msg.style.color = "green";
+            msg.textContent = `✅ Booked! ID: ${data.booking_id} | Total: $${data.total_amount}`;
+        } else {
+            msg.style.color = "red";
+            msg.textContent = `❌ ${data.error}`;
+        }
+    }
+</script>
+</body>
+</html>

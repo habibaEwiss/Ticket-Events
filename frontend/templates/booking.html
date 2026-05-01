@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Tickets – Evently</title>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/booking.css">
+</head>
+<body>
+
+<nav class="navbar">
+    <img src="/static/images/logo.jpg" class="logo" alt="logo" />
+
+    <div class="nav-icons">
+        <span>☰</span>
+        <span>👤</span>
+    </div>
+</nav>
+
+<div class="subheader">
+    <a href="/event/{{ event.id }}" class="back-btn">←</a>
+    <span class="subheader-title">Book Tickets</span>
+</div>
+
+<div class="event-summary-card">
+    <div class="event-summary-info">
+        <h2 class="event-summary-name">{{ event.name }}</h2>
+        <p class="event-summary-meta">{{ event.date }} &nbsp;·&nbsp; {{ event.time }}</p>
+        <p class="event-summary-loc">{{ event.location }}</p>
+    </div>
+</div>
+
+<div class="page-content">
+
+    {% if event.total_seats > 0 and seats %}
+    <section class="section">
+        <h3 class="section-title">Select Seats</h3>
+        <p class="section-sub">{{ seats|length }} Available</p>
+        <div class="seats-grid" id="seatsGrid">
+            {% for seat in seats %}
+            <button class="seat-btn" onclick="toggleSeat(this, '{{ seat }}')">{{ seat }}</button>
+            {% endfor %}
+        </div>
+        <p class="selected-info" id="selectedInfo">No seats selected</p>
+    </section>
+    {% endif %}
+
+    {% if event.total_seats == 0 %}
+    <section class="section">
+        <h3 class="section-title">Select Tickets</h3>
+        <p class="section-sub">{{ event.tickets_count }} Available</p>
+        <div class="ticket-counter">
+            <button class="counter-btn" onclick="changeCount(-1)">−</button>
+            <span id="ticketCount">1</span>
+            <button class="counter-btn" onclick="changeCount(1)">+</button>
+        </div>
+    </section>
+    {% endif %}
+
+    <section class="section">
+        <h3 class="section-title">Payment Information</h3>
+        <div class="form-grid">
+            <div class="form-group full-width">
+                <label>Card Number</label>
+                <input type="text" id="cardNumber" placeholder="1234 5678 9012 3456" maxlength="19" oninput="formatCard(this)">
+            </div>
+            <div class="form-group full-width">
+                <label>Cardholder Name</label>
+                <input type="text" id="cardName" placeholder="John Doe">
+            </div>
+            <div class="form-group">
+                <label>Expiry Date</label>
+                <input type="text" id="expiry" placeholder="MM/YY" maxlength="5" oninput="formatExpiry(this)">
+            </div>
+            <div class="form-group">
+                <label>CVV</label>
+                <input type="text" id="cvv" placeholder="123" maxlength="3">
+            </div>
+        </div>
+    </section>
+
+    <section class="section order-summary">
+        <h3 class="section-title">Order Summary</h3>
+        <div class="summary-row">
+            <span>Number of Tickets</span>
+            <span id="summaryCount">1</span>
+        </div>
+        <div class="summary-row">
+            <span>Price per Ticket</span>
+            <span>${{ event.price }}</span>
+        </div>
+        <div class="summary-row total-row">
+            <span>Total</span>
+            <span id="summaryTotal" class="total-amount">${{ event.price }}</span>
+        </div>
+    </section>
+
+    <p id="message"></p>
+
+    <button class="confirm-btn" onclick="confirmBooking()">
+        Confirm Booking – $<span id="btnTotal">{{ event.price }}</span>
+    </button>
+
+</div>
+
+<div id="event-data"
+     data-event-id="{{ event.id }}"
+     data-price="{{ event.price }}"
+     data-seat-based="{{ '1' if event.total_seats > 0 else '0' }}"
+     style="display:none;"></div>
+
+<script>
+    const eventData = document.getElementById("event-data");
+    const eventId   = parseInt(eventData.dataset.eventId);
+    const price     = parseFloat(eventData.dataset.price);
+    const isSeatBased = eventData.dataset.seatBased === "1";
+
+    let selectedSeats = [];
+    let ticketCount   = 1;
+
+    function toggleSeat(btn, seat) {
+        if (btn.classList.contains("selected")) {
+            btn.classList.remove("selected");
+            selectedSeats = selectedSeats.filter(s => s !== seat);
+        } else {
+            btn.classList.add("selected");
+            selectedSeats.push(seat);
+        }
+        updateSummary(selectedSeats.length);
+        const info = document.getElementById("selectedInfo");
+        if (info) info.textContent = selectedSeats.length
+            ? `${selectedSeats.length} seat(s) selected: ${selectedSeats.join(", ")}`
+            : "No seats selected";
+    }
+
+    function changeCount(delta) {
+        ticketCount = Math.max(1, ticketCount + delta);
+        document.getElementById("ticketCount").textContent = ticketCount;
+        updateSummary(ticketCount);
+    }
+
+    function updateSummary(count) {
+        const total = (count * price).toFixed(2);
+        document.getElementById("summaryCount").textContent = count;
+        document.getElementById("summaryTotal").textContent = `$${total}`;
+        document.getElementById("btnTotal").textContent     = total;
+    }
+
+    /* ---------- Card formatting ---------- */
+    function formatCard(input) {
+        let v = input.value.replace(/\D/g, "").substring(0, 16);
+        input.value = v.replace(/(.{4})/g, "$1 ").trim();
+    }
+    function formatExpiry(input) {
+        let v = input.value.replace(/\D/g, "").substring(0, 4);
+        if (v.length >= 3) v = v.slice(0,2) + "/" + v.slice(2);
+        input.value = v;
+    }
+
+    async function confirmBooking() {
+        const token = localStorage.getItem("token");
+        const msg   = document.getElementById("message");
+
+        if (!token) {
+            showMessage("❌ You must login first!", "error");
+            return;
+        }
+
+        const count = isSeatBased ? selectedSeats.length : ticketCount;
+        if (isSeatBased && count === 0) {
+            showMessage("❌ Please select at least one seat.", "error");
+            return;
+        }
+
+        const body = isSeatBased
+            ? { tickets_count: count, seats: selectedSeats }
+            : { tickets_count: count, seats: [] };
+
+        const btn = document.querySelector(".confirm-btn");
+        btn.disabled = true;
+        btn.textContent = "Processing...";
+
+        try {
+            const res  = await fetch(`/book/${eventId}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "token": token },
+                body: JSON.stringify(body)
+            });
+            const data = await res.json();
+
+            if (data.message) {
+                showMessage(`✅ Booked! ID: ${data.booking_id} | Total: $${data.total_amount}`, "success");
+                btn.textContent = "Booked ✅";
+            } else {
+                showMessage(`❌ ${data.error}`, "error");
+                btn.disabled = false;
+                btn.textContent = `Confirm Booking – $${(count * price).toFixed(2)}`;
+            }
+        } catch (e) {
+            showMessage("❌ Network error. Please try again.", "error");
+            btn.disabled = false;
+        }
+    }
+
+    function showMessage(text, type) {
+        const msg = document.getElementById("message");
+        msg.textContent = text;
+        msg.className = type === "success" ? "msg-success" : "msg-error";
+    }
+</script>
+</body>
+</html>
